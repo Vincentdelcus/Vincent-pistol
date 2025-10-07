@@ -1,0 +1,158 @@
+-- 🔫 Rayfield GUI: Pistol Vincent Menu + Safe Auto-Head Aim Assist
+-- 📍 Place this LocalScript in StarterPlayer -> StarterPlayerScripts
+-- 🧱 Safe: Client-side only, does not affect server data
+
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- ✅ Load Rayfield Library
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+-- 🪪 Create Window
+local Window = Rayfield:CreateWindow({
+	Name = "Pistol Vincent Menu",
+	LoadingTitle = "Vincent GUI",
+	LoadingSubtitle = "Pistol Controls",
+	ConfigurationSaving = {
+		Enabled = true,
+		FolderName = "PistolToggles",
+		FileName = "RayfieldPistolSettings"
+	},
+	KeySystem = false -- ❗ Fix: was "Vincent" (invalid). Should be true/false.
+})
+
+-- 🗂️ Main Tab
+local MainTab = Window:CreateTab("🔫 PISTOL SETTINGS", 4483362458)
+MainTab:CreateSection("Core Weapon Toggles")
+
+MainTab:CreateToggle({
+	Name = "No Recoil v2 (Pistol Only)",
+	CurrentValue = true,
+	Flag = "NoRecoilV2",
+	Callback = function(Value)
+		print("No Recoil v2 toggled:", Value)
+	end
+})
+
+MainTab:CreateToggle({
+	Name = "Rapid Fire (Pistol Only)",
+	CurrentValue = true,
+	Flag = "RapidFire",
+	Callback = function(Value)
+		print("Rapid Fire toggled:", Value)
+	end
+})
+
+MainTab:CreateToggle({
+	Name = "No Reload (Pistol Only)",
+	CurrentValue = true,
+	Flag = "NoReload",
+	Callback = function(Value)
+		print("No Reload toggled:", Value)
+	end
+})
+
+MainTab:CreateToggle({
+	Name = "No Recoil v1 (Legacy)",
+	CurrentValue = true,
+	Flag = "NoRecoilV1",
+	Callback = function(Value)
+		print("No Recoil v1 toggled:", Value)
+	end
+})
+
+-- 🧠 AIM ASSIST TAB (Safe Mode)
+local AimTab = Window:CreateTab("🎯 AIM ASSIST", 4483362458)
+AimTab:CreateSection("Safe Aim-Assist (Local Test Only)")
+AimTab:CreateLabel("Targets only parts named 'Head' under Workspace.Targets")
+AimTab:CreateLabel("Use for testing / NPC target practice only.")
+
+-- ⚙️ Aim settings
+local aimAssistEnabled = false
+local aimSmoothing = 0.25  -- 0 = instant, 1 = slow
+local aimFOV = 60          -- degrees
+local aimKey = Enum.KeyCode.X -- (optional) hold to activate
+
+local aimToggle = AimTab:CreateToggle({
+	Name = "Enable Aim-Assist (Test Mode)",
+	CurrentValue = false,
+	Flag = "AimAssist",
+	Callback = function(Value)
+		aimAssistEnabled = Value
+		print("Aim-Assist (Test Mode):", Value)
+	end
+})
+
+AimTab:CreateSlider({
+	Name = "Smoothing (lower = faster)",
+	Range = {0, 1},
+	Increment = 0.01,
+	CurrentValue = aimSmoothing,
+	Flag = "AimSmoothing",
+	Callback = function(Value)
+		aimSmoothing = Value
+	end
+})
+
+AimTab:CreateSlider({
+	Name = "FOV (degrees)",
+	Range = {10, 180},
+	Increment = 1,
+	CurrentValue = aimFOV,
+	Flag = "AimFOV",
+	Callback = function(Value)
+		aimFOV = Value
+	end
+})
+
+AimTab:CreateLabel("Hold [X] key while aiming (optional)")
+
+-- 🧩 Helper: find closest "Head" part in Workspace.Targets
+local function getClosestHead()
+	local folder = workspace:FindFirstChild("Targets")
+	if not folder then return nil end
+
+	local camPos = Camera.CFrame.Position
+	local camDir = Camera.CFrame.LookVector
+
+	local bestPart = nil
+	local bestAngle = math.rad(aimFOV)
+
+	for _, part in ipairs(folder:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name == "Head" then
+			local dir = (part.Position - camPos)
+			local dist = dir.Magnitude
+			if dist > 0.1 then
+				local angle = math.acos(math.clamp(camDir:Dot(dir.Unit), -1, 1))
+				if angle < bestAngle then
+					bestAngle = angle
+					bestPart = part
+				end
+			end
+		end
+	end
+
+	return bestPart
+end
+
+-- 🧭 Smooth camera aim (local test only)
+RunService.RenderStepped:Connect(function(dt)
+	if not aimAssistEnabled then return end
+	local UIS = game:GetService("UserInputService")
+	if not UIS:IsKeyDown(aimKey) then return end -- optional hold
+
+	local target = getClosestHead()
+	if target then
+		local camPos = Camera.CFrame.Position
+		local targetCF = CFrame.new(camPos, target.Position)
+		local alpha = math.clamp(1 - math.exp(-aimSmoothing * 60 * dt), 0, 1)
+		Camera.CFrame = Camera.CFrame:Lerp(targetCF, alpha)
+	end
+end)
+
+-- ℹ️ Info Tab
+local InfoTab = Window:CreateTab("ℹ️ Info", 4483362458)
+InfoTab:CreateLabel("Made by Vincent | Rayfield UI Powered")
+InfoTab:CreateLabel("Client-only — Safe for local testing (Workspace.Targets only)")
